@@ -800,51 +800,74 @@ function handleQuickReply(senderId, payload) {
 
 function sendLocation(senderId) {
   return sendImage(senderId, LOCATION_IMAGE_URL).then(() =>
-    sendTextWithMenu(senderId, `Манай хаяг:\n📍 ${INFO.address}\n🌐 ${INFO.website}`)
+    sendTextWithMenu(
+      senderId,
+      `Манай хаяг:\n📍 ${INFO.address}\n🕘 ${INFO.hours}\n📞 ${INFO.phone}\n🌐 ${INFO.website}`
+    )
   );
 }
 
 // ---------------------------------------------------------------------------
 // 4. SENDING HELPERS
 // ---------------------------------------------------------------------------
+// Үндсэн цэс — Facebook-ийн "button template" (товчнууд нэг дор, босоо).
+// Quick reply нь хажуу тийш гүйлгэдэг тул бүгд нэг дор харагдахгүй байсан.
+// Хязгаар: 3 хүртэл товч, гарчиг 20 тэмдэгт, текст 640 тэмдэгт.
+const MENU_BUTTONS = [
+  { type: 'postback', title: 'Үйлчилгээ, үнэ', payload: 'GET_SERVICES' },
+  { type: 'postback', title: 'Хаяг, ажиллах цаг', payload: 'GET_LOCATION' },
+  { type: 'postback', title: 'Ажилтантай холбогдох', payload: 'TALK_HUMAN' },
+];
+const BUTTON_TEXT_MAX = 640;
+
+// Хуучин quick reply-г ашигладаг хэсгүүдэд (жишээ нь сануулга) үлдээнэ
 const MENU_QUICK_REPLIES = [
-  { content_type: 'text', title: 'Үйлчилгээний мэдээлэл', payload: 'GET_SERVICES' },
-  { content_type: 'text', title: 'Хаяг, байршил', payload: 'GET_LOCATION' },
-  { content_type: 'text', title: 'Ажиллах цаг', payload: 'GET_HOURS' },
+  { content_type: 'text', title: 'Үйлчилгээ, үнэ', payload: 'GET_SERVICES' },
+  { content_type: 'text', title: 'Хаяг, ажиллах цаг', payload: 'GET_LOCATION' },
   { content_type: 'text', title: 'Ажилтантай холбогдох', payload: 'TALK_HUMAN' },
 ];
 
-function sendMainMenu(senderId) {
+function sendButtons(senderId, text, buttons) {
   return callSendAPI({
     recipient: { id: senderId },
     message: {
-      text: 'Сайн байна уу! Бадархундага Рашаан эмнэлэгт тавтай морил. Танд юугаар туслах вэ?',
-      quick_replies: MENU_QUICK_REPLIES,
+      attachment: {
+        type: 'template',
+        payload: { template_type: 'button', text, buttons },
+      },
     },
   });
+}
+
+function sendMainMenu(senderId) {
+  return sendButtons(
+    senderId,
+    'Сайн байна уу! Бадархундага Рашаан эмнэлэгт тавтай морил. Танд юугаар туслах вэ?',
+    MENU_BUTTONS
+  );
 }
 
 // Бэлгийн картыг биетээр эсвэл онлайнаар авах эсэхийг товчоор асууна
 function sendGiftCardQuestion(senderId) {
-  return callSendAPI({
-    recipient: { id: senderId },
-    message: {
-      text:
-        'Манай эмнэлэгт бэлгийн карт байдаг. 🎁\n\n' +
-        'Та бэлгийн картыг биетээр (хэвлэмэл карт) авах уу, эсвэл онлайнаар авах уу?',
-      quick_replies: [
-        { content_type: 'text', title: 'Биетээр', payload: 'GIFT_CARD_PHYSICAL' },
-        { content_type: 'text', title: 'Онлайнаар', payload: 'GIFT_CARD_ONLINE' },
-      ],
-    },
-  });
+  return sendButtons(
+    senderId,
+    'Манай эмнэлэгт бэлгийн карт байдаг. 🎁\n\n' +
+      'Та бэлгийн картыг биетээр (хэвлэмэл карт) авах уу, эсвэл онлайнаар авах уу?',
+    [
+      { type: 'postback', title: 'Биетээр', payload: 'GIFT_CARD_PHYSICAL' },
+      { type: 'postback', title: 'Онлайнаар', payload: 'GIFT_CARD_ONLINE' },
+    ]
+  );
 }
 
-function sendTextWithMenu(senderId, text) {
-  return callSendAPI({
-    recipient: { id: senderId },
-    message: { text, quick_replies: MENU_QUICK_REPLIES },
-  });
+// Хариултын доор цэсийн товчнуудыг босоогоор харуулна.
+// Текст 640 тэмдэгтээс урт бол эхлээд текстээ, дараа нь богино цэсээ илгээнэ.
+async function sendTextWithMenu(senderId, text) {
+  if (text && text.length <= BUTTON_TEXT_MAX) {
+    return sendButtons(senderId, text, MENU_BUTTONS);
+  }
+  await sendText(senderId, text);
+  return sendButtons(senderId, 'Өөр юугаар туслах вэ?', MENU_BUTTONS);
 }
 
 // 1 цаг чимээгүй байсны дараах сануулга — доор нь Page-ийг дагах товч
