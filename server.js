@@ -698,12 +698,7 @@ async function handleMessage(senderId, text) {
     hasStem(['хэвт', 'hevt']) &&
     hasAny(['болох уу', 'болно уу', 'болох юм уу', 'болдог уу', 'боломжтой', 'boloh uu', 'bolohuu', 'bolno uu'])
   ) {
-    return sendTextWithMenu(
-      senderId,
-      'Манай эмнэлэгт долоо хоногийн аль ч өдөр, амралтын өдрүүдэд ч ирж хэвтэн эмчлүүлэх боломжтой.\n' +
-        '\nИрэхэд эмч үзлэг хийж, тухайн өдөртөө хэвтэх боломжтой.\n' +
-        `\nИрэхээсээ өмнө лавлах утсаар холбогдоод ирвэл илүү тохиромжтой:\n📞 ${INFO.phone}`
-    );
+    return sendTextWithMenu(senderId, ADMISSION_TEXT);
   }
 
   // Үйлчилгээний ерөнхий асуулт — ЭНЭ ШАЛГАЛТ ХАМГИЙН СҮҮЛД байх ёстой.
@@ -749,13 +744,25 @@ function handleQuickReply(senderId, payload) {
       );
     case 'GET_LOCATION':
       return sendLocation(senderId);
+    case 'GET_SERVICES':
+      // Үйлчилгээ бүрийг тусдаа карт болгож, хажуу тийш гүйлгэх цэсээр харуулна
+      return sendServicesCarousel(senderId);
     case 'GET_ROOMS':
     case 'GET_PRICES':
-    case 'GET_SERVICES':
-      // Үйлчилгээ болон өрөөний үнийг нэг хариултаар өгнө.
-      // GET_ROOMS / GET_PRICES нь хуучин цэсний товчнуудын payload — тэдгээр нь
-      // хэрэглэгчийн хуучин чат дотор үлдсэн байж болзошгүй тул энд хамт барина.
-      return sendTextWithMenu(senderId, `${INFO.services}\n\n${INFO.rooms}`);
+      return sendTextWithMenu(senderId, INFO.rooms);
+    case 'SVC_INPATIENT':
+    case 'SVC_DAY':
+    case 'SVC_OUTPATIENT':
+    case 'SVC_LAB':
+      return sendTextWithMenu(senderId, SERVICE_DETAILS[payload]);
+    case 'GET_ADMISSION':
+      return sendTextWithMenu(senderId, ADMISSION_TEXT);
+    case 'GET_ARDPAY':
+      return sendTextWithMenu(senderId, INFO.ardpay);
+    case 'GET_INSURANCE':
+      return sendTextWithMenu(senderId, INFO.insurance);
+    case 'GET_GIFT_CARD':
+      return sendGiftCardQuestion(senderId);
     case 'TALK_HUMAN':
       // Ажилтан хариулах тул ерөнхий 1 цагийн сануулгыг цуцална (давхардуулахгүй)
       cancelReengage(senderId);
@@ -798,13 +805,142 @@ function handleQuickReply(senderId, payload) {
   }
 }
 
+// Хаягийг зурагтай карт хэлбэрээр: залгах, Google Maps, вэбсайт товчтой
 function sendLocation(senderId) {
-  return sendImage(senderId, LOCATION_IMAGE_URL).then(() =>
-    sendTextWithMenu(
-      senderId,
-      `Манай хаяг:\n📍 ${INFO.address}\n🕘 ${INFO.hours}\n📞 ${INFO.phone}\n🌐 ${INFO.website}`
-    )
-  );
+  return sendCarousel(senderId, [
+    {
+      title: 'Эрдэнэт хот, 11-р хороолол',
+      subtitle: `Хойд дугуй дэлгүүрийн баруун хойш\n🕘 ${INFO.hours}`,
+      image_url: LOCATION_IMAGE_URL,
+      buttons: [
+        CALL_BUTTON,
+        { type: 'web_url', title: '📍 Google Maps', url: MAPS_URL },
+        { type: 'web_url', title: '🌐 Вэбсайтаар зочлох', url: INFO.website },
+      ],
+    },
+  ]);
+}
+
+// ---------------------------------------------------------------------------
+// ҮЙЛЧИЛГЭЭНИЙ КАРТУУД (generic template carousel)
+// "Үйлчилгээ, үнэ" дарахад үйлчилгээ бүр тусдаа карт болж, хажуу тийш гүйлгэнэ.
+// Facebook-ийн хязгаар: 10 хүртэл карт, гарчиг/тайлбар 80 тэмдэгт, карт бүрт
+// 3 хүртэл товч, товчны нэр 20 тэмдэгт.
+// Картад зураг нэмэх бол image_url-д нийтэд нээлттэй https зурагны холбоос бичнэ.
+// ---------------------------------------------------------------------------
+const PHONE_E164 = '+97670350888'; // "Утсаар холбогдох" товч залгах дугаар
+const CALL_BUTTON = { type: 'phone_number', title: '📞 Утсаар холбогдох', payload: PHONE_E164 };
+const MAPS_URL =
+  'https://www.google.com/maps/search/?api=1&query=' +
+  encodeURIComponent('Бадархундага Рашаан эмнэлэг Эрдэнэт');
+
+const SERVICE_CARDS = [
+  {
+    title: '🏥 Хэвтэн эмчилгээ',
+    subtitle: 'Дотрын болон уламжлалт эмчилгээ. Ор хоног 100,000₮-өөс, бүх үйлчилгээ багтсан.',
+    image_url: null,
+    buttons: [
+      { type: 'postback', title: 'Өрөөний үнэ', payload: 'GET_ROOMS' },
+      { type: 'postback', title: 'Хэвтэх журам', payload: 'GET_ADMISSION' },
+      CALL_BUTTON,
+    ],
+  },
+  {
+    title: '☀️ Өдрийн эмчилгээ',
+    subtitle: 'Эмийн эмчилгээ, бариа засал (суваг хөөх, цэгэн, бүх биеийн бариа)',
+    image_url: null,
+    buttons: [
+      { type: 'postback', title: 'Дэлгэрэнгүй', payload: 'SVC_DAY' },
+      CALL_BUTTON,
+    ],
+  },
+  {
+    title: '🩺 Амбулаторийн үзлэг',
+    subtitle: 'Дотрын эмчийн үзлэг, уламжлалт эмчилгээний үзлэг',
+    image_url: null,
+    buttons: [
+      { type: 'postback', title: 'Дэлгэрэнгүй', payload: 'SVC_OUTPATIENT' },
+      CALL_BUTTON,
+    ],
+  },
+  {
+    title: '🔬 Лабораторийн шинжилгээ',
+    subtitle: 'Цус, биохими, шээс, В/С вирус, сахар — эмнэлэг дотроо',
+    image_url: null,
+    buttons: [
+      { type: 'postback', title: 'Дэлгэрэнгүй', payload: 'SVC_LAB' },
+      CALL_BUTTON,
+    ],
+  },
+  {
+    title: '💳 Төлбөрийн нөхцөл',
+    subtitle: 'ArdPay-ээр 0% хүүтэй хуваан төлөх, даатгалын мэдээлэл',
+    image_url: null,
+    buttons: [
+      { type: 'postback', title: 'ArdPay хуваан төлөх', payload: 'GET_ARDPAY' },
+      { type: 'postback', title: 'Даатгал', payload: 'GET_INSURANCE' },
+    ],
+  },
+  {
+    title: '🎁 Бэлгийн карт',
+    subtitle: 'Биет (хэвлэмэл) болон онлайн бэлгийн карт',
+    image_url: null,
+    buttons: [{ type: 'postback', title: 'Бэлгийн карт авах', payload: 'GET_GIFT_CARD' }],
+  },
+];
+
+const SERVICE_DETAILS = {
+  SVC_DAY:
+    '☀️ Өдрийн эмчилгээ\n' +
+    '• Эмийн эмчилгээ\n' +
+    '• Бариа засал:\n' +
+    '   – Суваг хөөх бариа\n' +
+    '   – Цэгэн бариа\n' +
+    '   – Бүх биеийн бариа\n' +
+    `\nҮнэ, цаг авах талаар лавлах утсаар холбогдоно уу:\n📞 ${INFO.phone}`,
+  SVC_OUTPATIENT:
+    '🩺 Амбулаторийн үзлэг\n' +
+    '• Дотрын эмчийн үзлэг\n' +
+    '• Уламжлалт эмчилгээний үзлэг\n' +
+    `\nЦаг авах бол лавлах утсаар холбогдоно уу:\n📞 ${INFO.phone}`,
+  SVC_LAB:
+    '🔬 Лабораторийн шинжилгээ\n' +
+    '• Цусны дэлгэрэнгүй шинжилгээ\n' +
+    '• Биохимийн шинжилгээ\n' +
+    '• Шээсний ерөнхий шинжилгээ\n' +
+    '• В, С вирусын шинжилгээ\n' +
+    '• Цусан дахь сахарын шинжилгээ\n' +
+    '\n🔎 Бүх шинжилгээг эмнэлэг дотроо авдаг тул өөр газар явах шаардлагагүй.\n' +
+    `\nДэлгэрэнгүй мэдээллийг лавлах утаснаас авна уу:\n📞 ${INFO.phone}`,
+};
+SERVICE_DETAILS.SVC_INPATIENT = INFO.rooms;
+
+const ADMISSION_TEXT =
+  'Манай эмнэлэгт долоо хоногийн аль ч өдөр, амралтын өдрүүдэд ч ирж хэвтэн эмчлүүлэх боломжтой.\n' +
+  '\nИрэхэд эмч үзлэг хийж, тухайн өдөртөө хэвтэх боломжтой.\n' +
+  `\nИрэхээсээ өмнө лавлах утсаар холбогдоод ирвэл илүү тохиромжтой:\n📞 ${INFO.phone}`;
+
+// Карт бүрээс image_url хоосон бол хасаад, generic template-ээр илгээнэ
+function sendCarousel(senderId, cards) {
+  const elements = cards.slice(0, 10).map((c) => {
+    const el = { title: c.title, subtitle: c.subtitle, buttons: c.buttons };
+    if (c.image_url) el.image_url = c.image_url;
+    return el;
+  });
+  return callSendAPI({
+    recipient: { id: senderId },
+    message: {
+      attachment: {
+        type: 'template',
+        payload: { template_type: 'generic', image_aspect_ratio: 'horizontal', elements },
+      },
+    },
+  });
+}
+
+async function sendServicesCarousel(senderId) {
+  await sendText(senderId, 'Та үйлчилгээгээ сонгоно уу 👇');
+  return sendCarousel(senderId, SERVICE_CARDS);
 }
 
 // ---------------------------------------------------------------------------
