@@ -1,20 +1,70 @@
 require('dotenv').config();
+const crypto = require('crypto');
 const express = require('express');
 const axios = require('axios');
 
 const app = express();
 app.use((req, res, next) => {
   if (!(req.method === 'GET' && req.url === '/')) {
-    console.log(`INCOMING REQUEST: ${req.method} ${req.url}`);
+    // req.path: query string-д VERIFY_TOKEN ирдэг тул логт бичихгүй
+    console.log(`INCOMING REQUEST: ${req.method} ${req.path}`);
   }
   next();
 });
-app.use(express.json());
+// rawBody нь webhook-ийн гарын үсэг шалгахад хэрэгтэй (доорх verifySignature)
+app.use(
+  express.json({
+    verify: (req, res, buf) => {
+      req.rawBody = buf;
+    },
+  })
+);
 
 const VERIFY_TOKEN = process.env.VERIFY_TOKEN;
 const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY; // Шинэ: Claude AI түлхүүр
+const APP_SECRET = process.env.APP_SECRET; // Meta App > Settings > Basic > App Secret
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD; // удирдлагын хаягуудын нууц үг
 const GRAPH_API_VERSION = 'v20.0';
+
+// ---------------------------------------------------------------------------
+// ХАМГААЛАЛТ
+// ---------------------------------------------------------------------------
+function safeEqual(a, b) {
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+}
+
+// Webhook хүсэлт үнэхээр Facebook-ээс ирсэн эсэхийг X-Hub-Signature-256-аар шалгана.
+// APP_SECRET тохируулаагүй бол шалгалтгүй өнгөрөөнө (бот зогсохгүйн тулд) —
+// эхлэх үед логт анхааруулга гарна.
+function verifySignature(req, res, next) {
+  if (!APP_SECRET) return next();
+  const expected =
+    'sha256=' +
+    crypto.createHmac('sha256', APP_SECRET).update(req.rawBody || '').digest('hex');
+  if (safeEqual(req.get('x-hub-signature-256') || '', expected)) return next();
+  console.error('Webhook татгалзсан: гарын үсэг буруу (APP_SECRET зөв эсэхийг шалгана уу)');
+  return res.sendStatus(403);
+}
+
+// Удирдлагын хаягууд (/setup-profile г.м.). Браузер нэвтрэх цонх гаргана:
+// нэр нь юу ч байж болно, нууц үг нь ADMIN_PASSWORD.
+// ADMIN_PASSWORD тохируулаагүй бол эдгээр хаяг хаалттай.
+function requireAdmin(req, res, next) {
+  if (!ADMIN_PASSWORD) {
+    return res.status(403).send('ADMIN_PASSWORD тохируулаагүй тул энэ хаяг хаалттай.');
+  }
+  const [scheme, encoded] = (req.get('authorization') || '').split(' ');
+  if (scheme.toLowerCase() === 'basic' && encoded) {
+    const decoded = Buffer.from(encoded, 'base64').toString('utf8');
+    const password = decoded.slice(decoded.indexOf(':') + 1);
+    if (safeEqual(password, ADMIN_PASSWORD)) return next();
+  }
+  res.set('WWW-Authenticate', 'Basic realm="Bot admin", charset="UTF-8"');
+  return res.sendStatus(401);
+}
 
 // ---------------------------------------------------------------------------
 // ЭМНЭЛГИЙН МЭДЭЭЛЭЛ
@@ -383,7 +433,7 @@ function isDuplicate(mid) {
   return false;
 }
 
-app.post('/webhook', (req, res) => {
+app.post('/webhook', verifySignature, (req, res) => {
   res.status(200).send('EVENT_RECEIVED');
 
   const body = req.body;
@@ -494,18 +544,12 @@ async function handleMessage(senderId, text) {
   // гэж таарч, Claude AI-руу огт хүрэлгүй ерөнхий цэс рүү буруу чиглэдэг байлаа.
   // Одоо ЗӨВХӨН мессеж богино (4 үгээс цөөн) үед л мэндчилгээ гэж үзнэ; урт/бодит
   // асуулт бол доош Claude AI-руу дамжина.
+  // "hi", "hey" зэрэг богино үгийг hasExact-аар шалгана: "zuu hiideg uu" доторх
+  // "hi"-г мэндчилгээ гэж андуурч байсан.
   if (
     wordCount <= 4 &&
-    (hasAny([
-      'сайн уу',
-      'сайн байна уу',
+    (hasStem([
       'сайн',
-      'sain uu',
-      'sain baina uu',
-      'sain bn u',
-      'sain bna',
-      'sainu',
-      'sainuu',
       'sain',
       // Товчилсон латин/кирилл хэлбэрүүд ("Sn baina uu" AI руу очиж алдаатай хариулт авч байсан)
       'sn baina uu',
@@ -520,16 +564,21 @@ async function handleMessage(senderId, text) {
       'сн бна уу',
       'сн уу',
       'снуу',
-      'mend',
-      'hi',
-      'hello',
-      'hey',
-      'menu',
-      'меню',
-      'start',
-      'эхлэх',
     ]) ||
-      hasExact(['мэнд', 'ө.мэнд', 'о.мэнд']))
+      hasExact([
+        'мэнд',
+        'ө.мэнд',
+        'о.мэнд',
+        'mend',
+        'hi',
+        'hii',
+        'hello',
+        'hey',
+        'menu',
+        'меню',
+        'start',
+        'эхлэх',
+      ]))
   ) {
     return sendMainMenu(senderId);
   }
@@ -1164,7 +1213,7 @@ async function callGraphAPI(path, body) {
 // Шалгахдаа:
 //   https://<таны-render-хаяг>/check-profile
 
-app.get('/check-profile', async (req, res) => {
+app.get('/check-profile', requireAdmin, async (req, res) => {
   try {
     const r = await axios.get(
       `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messenger_profile`,
@@ -1200,7 +1249,7 @@ async function setProfileField(name, body) {
   }
 }
 
-app.get('/setup-profile', async (req, res) => {
+app.get('/setup-profile', requireAdmin, async (req, res) => {
   const results = [];
 
   results.push(
@@ -1246,7 +1295,7 @@ app.get('/setup-profile', async (req, res) => {
 // ЯАГААД: Meta-гийн эрэмбээр API-аар тохируулсан ice_breakers нь Get Started
 // товчийг ДАРНА. Хэрэв Get Started товчийг харуулахыг хүсвэл ice_breakers-ийг
 // устгана. Дараа нь буцааж сэргээхийг хүсвэл /setup-profile дуудна.
-app.get('/remove-icebreakers', async (req, res) => {
+app.get('/remove-icebreakers', requireAdmin, async (req, res) => {
   try {
     const r = await axios.delete(
       `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messenger_profile`,
@@ -1265,7 +1314,7 @@ app.get('/remove-icebreakers', async (req, res) => {
   }
 });
 
-app.get('/test-ai', async (req, res) => {
+app.get('/test-ai', requireAdmin, async (req, res) => {
   if (!ANTHROPIC_API_KEY) {
     return res.json({
       ok: false,
@@ -1292,13 +1341,22 @@ app.get('/privacy', (req, res) => {
   res.set('Content-Type', 'text/html');
   res.send(`
     <html>
-      <head><title>Privacy Policy</title></head>
+      <head><meta charset="utf-8"><title>Privacy Policy</title></head>
       <body style="font-family: sans-serif; max-width: 700px; margin: 40px auto; line-height: 1.6;">
         <h1>Privacy Policy</h1>
         <p>This Messenger bot is operated to help people communicate with our Facebook Page.</p>
         <p>When you message our Page, we receive your Facebook user ID and the content of your
         messages. This information is used only to respond to your questions and provide
-        customer support. We do not sell or share this information with third parties.</p>
+        customer support. We do not sell this information.</p>
+        <p>Some replies are written by an AI service. To produce them, the text of your message
+        and a few recent messages from the same conversation are sent to our AI provider,
+        Anthropic. We do not send your name or Facebook user ID with that text. The bot runs on
+        servers hosted by Render, and messages are delivered through Meta's Messenger. Please do
+        not include sensitive personal or medical details in the chat; call us instead.</p>
+        <p>Зарим хариултыг хиймэл оюун (AI) бичдэг. Үүний тулд таны мессежийн текст болон тухайн
+        ярианы сүүлийн хэдэн мессежийг манай AI үйлчилгээ үзүүлэгч Anthropic руу илгээдэг. Таны
+        нэр, Facebook ID-г хамт илгээдэггүй. Эрүүл мэндийн болон хувийн нууц мэдээллээ чатад
+        бичихгүй, утсаар холбогдоно уу.</p>
         <p>You can stop this at any time by simply not messaging the Page. If you have questions
         about this policy, please contact us directly through the Page.</p>
       </body>
@@ -1309,6 +1367,8 @@ app.get('/privacy', (req, res) => {
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`Bot server running on port ${PORT}`);
+  if (!APP_SECRET) console.warn('АНХААР: APP_SECRET байхгүй — webhook-ийн гарын үсэг шалгагдахгүй.');
+  if (!ADMIN_PASSWORD) console.warn('АНХААР: ADMIN_PASSWORD байхгүй — удирдлагын хаягууд хаалттай.');
   startSelfPing();
   loadBotAppId();
 });
