@@ -433,6 +433,20 @@ function isDuplicate(mid) {
   return false;
 }
 
+// Логт зөвхөн үйл явдлын ТӨРЛИЙГ бичнэ — мессежийн агуулга, хэрэглэгчийн ID бичихгүй
+function eventType(event) {
+  const m = event.message;
+  if (m) {
+    if (m.is_echo) return 'echo';
+    if (m.quick_reply) return 'quick_reply';
+    if (m.text) return 'text';
+    return m.attachments ? 'attachment' : 'message_other';
+  }
+  return (
+    ['postback', 'referral', 'read', 'delivery', 'reaction'].find((k) => event[k]) || 'other'
+  );
+}
+
 app.post('/webhook', verifySignature, (req, res) => {
   res.status(200).send('EVENT_RECEIVED');
 
@@ -446,6 +460,8 @@ app.post('/webhook', verifySignature, (req, res) => {
     // Коммент event-үүд (feed field-ээр ирнэ)
     const changes = entry.changes || [];
     changes.forEach((change) => {
+      const v = change.value || {};
+      console.log(`EVENT: ${change.field} item=${v.item || '-'} verb=${v.verb || '-'}`);
       if (change.field !== 'feed') return;
       const value = change.value || {};
       if (value.item !== 'comment' || value.verb !== 'add') return;
@@ -454,6 +470,7 @@ app.post('/webhook', verifySignature, (req, res) => {
 
     const events = entry.messaging || [];
     events.forEach((event) => {
+      console.log(`EVENT: messaging ${eventType(event)}`);
       const senderId = event.sender && event.sender.id;
       if (!senderId) return;
 
@@ -1213,7 +1230,30 @@ async function callGraphAPI(path, body) {
 // Шалгахдаа:
 //   https://<таны-render-хаяг>/check-profile
 
+// Page нь манай App-ын webhook-д захиалгатай эсэх. Токен буцаахгүй.
+const EXPECTED_WEBHOOK_FIELDS = ['messages', 'messaging_postbacks', 'message_echoes', 'feed'];
+
+async function getWebhookSubscription() {
+  try {
+    const r = await axios.get(
+      `https://graph.facebook.com/${GRAPH_API_VERSION}/${PAGE_ID}/subscribed_apps`,
+      { params: { access_token: PAGE_ACCESS_TOKEN } }
+    );
+    if (!botAppId) await loadBotAppId();
+    const ours = (r.data.data || []).find((a) => String(a.id) === botAppId);
+    const fields = (ours && ours.subscribed_fields) || [];
+    return {
+      active: Boolean(ours),
+      subscribed_fields: fields,
+      missing_fields: EXPECTED_WEBHOOK_FIELDS.filter((f) => !fields.includes(f)),
+    };
+  } catch (err) {
+    return { active: null, error: err.response ? err.response.data : err.message };
+  }
+}
+
 app.get('/check-profile', requireAdmin, async (req, res) => {
+  const webhook_subscription = await getWebhookSubscription();
   try {
     const r = await axios.get(
       `https://graph.facebook.com/${GRAPH_API_VERSION}/me/messenger_profile`,
@@ -1224,9 +1264,12 @@ app.get('/check-profile', requireAdmin, async (req, res) => {
         },
       }
     );
-    res.json(r.data);
+    res.json({ ...r.data, webhook_subscription });
   } catch (err) {
-    res.status(500).json(err.response ? err.response.data : { error: err.message });
+    res.status(500).json({
+      ...(err.response ? err.response.data : { error: err.message }),
+      webhook_subscription,
+    });
   }
 });
 

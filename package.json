@@ -8,8 +8,12 @@
     "dev": "node --watch server.js"
   },
   "dependencies": {
-    "axios": "^1.7.7",
+    "axios": "^1.23.0",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2"
+    "express": "^4.22.3"
+  },
+  "overrides": {
+    "body-parser": "^1.20.9",
+    "qs": "^6.17.2"
   }
 }
