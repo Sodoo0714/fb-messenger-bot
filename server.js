@@ -122,7 +122,7 @@ const INFO = {
     '\nДэлгэрэнгүй мэдээллийг лавлах утаснаас (7035-0888, 9935-2335) авна уу.',
 };
 
-const LOCATION_IMAGE_URL = 'https://badarhundaga.mn/bairshil.jpg';
+const LOCATION_IMAGE_URL = 'https://badarhundaga.mn/bairshil.jpg?v=2';
 const PAGE_ID = '221185958767806'; // Бадархундага Рашаан эмнэлгийн Page ID — өөрийн коммент давталтаас сэргийлнэ
 const PAGE_URL = `https://www.facebook.com/${PAGE_ID}`; // Follow товчны холбоос
 
