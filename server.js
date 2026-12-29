@@ -1405,6 +1405,7 @@ app.get('/privacy', (req, res) => {
         <p>To ask us to delete your data, follow the steps on the
         <a href="/data-deletion">data deletion page</a>.<br>
         Мэдээллээ устгуулах заавар: <a href="/data-deletion">Өгөгдөл устгуулах</a>.</p>
+        <p><a href="/terms">Үйлчилгээний нөхцөл / Terms of Service</a></p>
       </body>
     </html>
   `);
@@ -1456,6 +1457,51 @@ app.get('/data-deletion', (req, res) => {
         staff) and ask us to delete your data. The bot has no database: recent messages and your
         Facebook user ID are held only in server memory and are cleared whenever the server restarts.
         The conversation itself is stored in our Page's Messenger inbox on Facebook.</p>
+      </body>
+    </html>
+  `.trim());
+});
+
+// ---------------------------------------------------------------------------
+// 6c. TERMS OF SERVICE PAGE
+// Meta App > Settings > Basic > "Terms of Service URL"-д тавина.
+// Текстийг өөрчилбөл огноог нь хамт шинэчилнэ.
+// ---------------------------------------------------------------------------
+app.get('/terms', (req, res) => {
+  res.set('Content-Type', 'text/html');
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="mn">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Messenger чатын үйлчилгээний нөхцөл</title>
+      </head>
+      <body style="font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; line-height: 1.6;">
+        <h1>Messenger чатын үйлчилгээний нөхцөл</h1>
+        <p>Огноо: 2026-12-29</p>
+        <p>Бадархундага Рашаан эмнэлгийн Facebook Page-ийн Messenger чатыг ашигласнаар та доорх нөхцөлийг зөвшөөрсөнд тооцно.</p>
+        <h2>1. Чат юунд зориулагдсан бэ</h2>
+        <p>Чат нь эмнэлгийн үйлчилгээ, өрөөний үнэ, хаяг, ажиллах цаг, төлбөрийн сонголтын талаар ерөнхий мэдээлэл өгнө. Зарим хариултыг автомат бот болон хиймэл оюун (AI) бичдэг. Хүсвэл «Ажилтантай холбогдох» товчоор ажилтантай холбогдоно.</p>
+        <h2>2. Эмчийн зөвлөгөө биш</h2>
+        <p>Чатын хариулт нь онош, эмчилгээ, эмийн заавар биш бөгөөд эмчийн үзлэгийг орлохгүй. Эрүүл мэндийн асуудлаараа эмчид хандана уу.</p>
+        <p><strong>Яаралтай тусламж хэрэгтэй бол чатаар бүү хүлээ, 103 дугаарт залгана уу.</strong></p>
+        <h2>3. Мэдээллийн үнэн зөв байдал</h2>
+        <p>Бид мэдээллээ үнэн зөв байлгахыг хичээдэг ч AI-ийн хариулт алдаатай байж болно. Үнэ, цагийн хуваарь, үйлчилгээ өөрчлөгдөж болох тул ирэхээсээ өмнө лавлах утсаар баталгаажуулна уу. Чатаар бичсэн нь цаг захиалга баталгаажсан гэсэн үг биш.</p>
+        <h2>4. Хэрэглэгчийн анхаарах зүйл</h2>
+        <ul>
+          <li>Эрүүл мэндийн болон бусад хувийн нууц мэдээллээ чатад бичихгүй байх. Ийм зүйлийг утсаар эсвэл биечлэн ярина уу.</li>
+          <li>Бусдын хувийн мэдээллийг зөвшөөрөлгүй бичихгүй байх.</li>
+          <li>Доромжилсон, хууль бус агуулга болон спам илгээхгүй байх.</li>
+        </ul>
+        <h2>5. Хувийн мэдээлэл</h2>
+        <p>Мэдээллийг хэрхэн ашигладгийг <a href="/privacy">нууцлалын бодлогоос</a>, устгуулах аргыг <a href="/data-deletion">өгөгдөл устгуулах заавраас</a> үзнэ үү. Messenger-ийг ашиглахад Meta-гийн нөхцөл мөн үйлчилнэ.</p>
+        <h2>6. Үйлчилгээ тасалдах, өөрчлөгдөх</h2>
+        <p>Техникийн шалтгаанаар чат түр ажиллахгүй байж болно. Энэ нөхцөлийг шинэчилбэл энэ хуудсанд нийтэлж, огноог нь өөрчилнө.</p>
+        <h2>7. Холбоо барих</h2>
+        <p>Асуулт, гомдлоо эмнэлгийн лавлах утсаар (${INFO.phone}) эсвэл <a href="${PAGE_URL}">манай Page</a>-ээр илгээнэ үү.</p>
+        <h2 lang="en">Summary in English</h2>
+        <p lang="en">This Messenger chat gives general information about Badarkhundaga Rashaan Hospital. Some replies are automated or written by AI and may contain mistakes. The chat does not provide medical advice, diagnosis or treatment, and it does not confirm appointments. In an emergency in Mongolia, call 103. Please do not send sensitive health or personal details in the chat. Our <a href="/privacy">privacy policy</a> and <a href="/data-deletion">data deletion page</a> explain how we handle your data. By using the chat, you accept these terms.</p>
       </body>
     </html>
   `.trim());
