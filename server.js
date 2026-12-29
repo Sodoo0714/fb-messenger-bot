@@ -211,12 +211,12 @@ function handleEcho(event) {
   const text = (message.text || '').trim().toLowerCase();
   if (text === BOT_RESUME_COMMAND) {
     humanPausedUntil.delete(userId);
-    console.log(`Бот дахин асав (ажилтны "${BOT_RESUME_COMMAND}" тушаал) — PSID: ${userId}`);
+    console.log(`Бот дахин асав (ажилтны "${BOT_RESUME_COMMAND}" тушаал)`);
     return;
   }
 
   pauseBotForUser(userId);
-  console.log(`Ажилтан бичсэн тул бот 12 цаг зогслоо — PSID: ${userId}`);
+  console.log(`Ажилтан бичсэн тул бот 12 цаг зогслоо`);
 }
 
 async function loadBotAppId() {
@@ -478,7 +478,7 @@ app.post('/webhook', verifySignature, (req, res) => {
 
       // Ажилтан энэ хэрэглэгчтэй өөрөө ярьж байгаа бол бот хариулахгүй
       if (isBotPaused(senderId)) {
-        console.log('Бот зогссон (ажилтан ярьж байна) — PSID:', senderId);
+        console.log('Бот зогссон (ажилтан ярьж байна)');
         return;
       }
 
@@ -661,7 +661,7 @@ async function handleMessage(senderId, text) {
   // Зүү, төөнүүр — хийдэггүй үйлчилгээ. AI-д найдвал буруу/бүрхэг хариулт өгөх
   // эрсдэлтэй тул энд шууд тодорхой хариулна.
   if (
-    hasExact(['зүү', 'зүүгээр', 'зүүний', 'зүүтэй']) ||
+    hasExact(['зүү', 'зүүгээр', 'зүүний', 'зүүтэй', 'zuu', 'zuugeer', 'zuunii', 'zuutei']) ||
     hasStem(['төөнүүр', 'тоонуур', 'toonuur', 'tuunuur'])
   ) {
     return sendTextWithMenu(
@@ -833,7 +833,7 @@ function handleQuickReply(senderId, payload) {
       // Ажилтан хариулах тул ерөнхий 1 цагийн сануулгыг цуцална (давхардуулахгүй)
       cancelReengage(senderId);
       // Ажилтанд мэдэгдэнэ (Render-ийн лог руу)
-      notifyHumanRequest(senderId);
+      notifyHumanRequest();
       // 2 минутын дараа дагалдах мессеж илгээнэ
       setTimeout(() => {
         if (isBotPaused(senderId)) return; // ажилтан аль хэдийн бичсэн
@@ -1131,9 +1131,9 @@ function sendTypingOn(senderId) {
 // Ажилтантай холбогдох хүсэлтийг лог руу бичих.
 // (И-мэйл мэдэгдэл хийхгүй болсон тул зөвхөн Render-ийн лог дээр үлдээнэ.
 //  Мэдэгдэл авахыг хүсвэл Meta Business Suite апп дээрээ notification асаана уу.)
-async function notifyHumanRequest(senderId) {
+async function notifyHumanRequest() {
   const when = new Date().toLocaleString('mn-MN', { timeZone: 'Asia/Ulaanbaatar' });
-  console.log(`Ажилтантай холбогдох хүсэлт — PSID: ${senderId}, цаг: ${when}`);
+  console.log(`Ажилтантай холбогдох хүсэлт — цаг: ${when}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -1172,7 +1172,7 @@ function handleNewComment(value) {
   const matched = COMMENT_KEYWORDS.some((k) => text.includes(k));
   if (!matched) return;
 
-  console.log('Matched comment:', commentId, '-', value.message);
+  console.log('Matched comment:', commentId);
 
   // Komментод нийтийн хариу бичих (private_replies нь Advanced Access шаарддаг тул
   // одоогоор зөвхөн нийтийн хариулт ашиглана — энэ нь хэрэглэгчийг Messenger руу чиглүүлнэ,
