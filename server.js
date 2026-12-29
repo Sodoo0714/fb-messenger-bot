@@ -25,7 +25,7 @@ const PAGE_ACCESS_TOKEN = process.env.PAGE_ACCESS_TOKEN;
 const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY; // Шинэ: Claude AI түлхүүр
 const APP_SECRET = process.env.APP_SECRET; // Meta App > Settings > Basic > App Secret
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD; // удирдлагын хаягуудын нууц үг
-const GRAPH_API_VERSION = 'v20.0';
+const GRAPH_API_VERSION = 'v25.0';
 
 // ---------------------------------------------------------------------------
 // ХАМГААЛАЛТ
