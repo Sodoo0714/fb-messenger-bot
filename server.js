@@ -1402,9 +1402,63 @@ app.get('/privacy', (req, res) => {
         бичихгүй, утсаар холбогдоно уу.</p>
         <p>You can stop this at any time by simply not messaging the Page. If you have questions
         about this policy, please contact us directly through the Page.</p>
+        <p>To ask us to delete your data, follow the steps on the
+        <a href="/data-deletion">data deletion page</a>.<br>
+        Мэдээллээ устгуулах заавар: <a href="/data-deletion">Өгөгдөл устгуулах</a>.</p>
       </body>
     </html>
   `);
+});
+
+// ---------------------------------------------------------------------------
+// 6b. DATA DELETION PAGE
+// Meta App > Settings > Basic > "Data deletion instructions URL"-д тавина.
+// Хадгалдаг өгөгдөл өөрчлөгдвөл (chatHistory, лог, шинэ database г.м.) энэ
+// хуудсыг заавал хамт шинэчилнэ.
+// ---------------------------------------------------------------------------
+app.get('/data-deletion', (req, res) => {
+  res.set('Content-Type', 'text/html');
+  res.send(`
+    <!DOCTYPE html>
+    <html lang="mn">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Өгөгдөл устгуулах заавар</title>
+      </head>
+      <body style="font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; line-height: 1.6;">
+        <h1>Өгөгдөл устгуулах заавар</h1>
+        <p>Бадархундага Рашаан эмнэлгийн Messenger чаттай холбоотой мэдээллээ устгуулах хүсэлтийг
+        дараах хоёр аргын аль нэгээр өгнө үү.</p>
+        <ol>
+          <li><strong>Утсаар:</strong> ${INFO.phone} дугаарт залгаж, чатын мэдээллээ устгуулах
+          хүсэлтэй байгаагаа хэлнэ. Яриаг тань олохын тулд Facebook дээрх нэрээ хэлнэ үү.</li>
+          <li><strong>Messenger-ээр:</strong> <a href="${PAGE_URL}">манай Page</a> рүү бичиж,
+          «Ажилтантай холбогдох» товчийг дараад «Миний мэдээллийг устгана уу» гэж бичнэ.</li>
+        </ol>
+        <h2>Ямар мэдээлэл хаана хадгалагддаг вэ</h2>
+        <ul>
+          <li><strong>Ботын сервер (Render):</strong> бот өгөгдлийн сан ашигладаггүй. AI хариулсан
+          ярианы сүүлийн 6 хүртэл мессеж, таны Facebook-ийн хэрэглэгчийн дугаар, сүүлд ирсэн
+          мессеж, комментын дугаар зөвхөн серверийн түр санах ойд байна. Сервер дахин асах бүрд
+          бүгд устана.</li>
+          <li><strong>Серверийн лог (Render):</strong> үйл явдлын төрөл, цаг, комментын дугаар зэрэг
+          техникийн бичлэг үлдэнэ. Мессежийн текст, таны нэрийг логт бичдэггүй.</li>
+          <li><strong>Манай Page-ийн Messenger:</strong> таны бичсэн мессеж, бидний хариулт Facebook
+          дээр, Page-ийн чатад хадгалагдана.</li>
+          <li><strong>AI үйлчилгээ (Anthropic):</strong> зарим хариултыг бичихийн тулд мессежийн
+          текстийг илгээдэг. Таны нэр, Facebook-ийн дугаарыг хамт илгээдэггүй.</li>
+        </ul>
+        <p>Дэлгэрэнгүйг <a href="/privacy">нууцлалын бодлогоос</a> үзнэ үү.</p>
+        <h2 lang="en">Data deletion instructions</h2>
+        <p lang="en">To have your chat data deleted, call us at ${INFO.phone} and give your Facebook
+        name, or message <a href="${PAGE_URL}">our Page</a>, tap «Ажилтантай холбогдох» (talk to
+        staff) and ask us to delete your data. The bot has no database: recent messages and your
+        Facebook user ID are held only in server memory and are cleared whenever the server restarts.
+        The conversation itself is stored in our Page's Messenger inbox on Facebook.</p>
+      </body>
+    </html>
+  `.trim());
 });
 
 const PORT = process.env.PORT || 3000;
